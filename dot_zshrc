@@ -1,0 +1,134 @@
+# --- 1. Shell Environment & Core Paths ---
+export GOPATH="$HOME/go"
+export BUN_INSTALL="$HOME/.bun"
+export NVM_DIR="$HOME/.nvm" # Reference for the reminder
+
+# Add Homebrew completions to fpath BEFORE compinit
+if [[ -d "/opt/homebrew/share/zsh/site-functions" ]]; then
+  fpath=(/opt/homebrew/share/zsh/site-functions $fpath)
+fi
+
+# --- 2. Completion Engine ---
+# Initialized early so UV, GH, and GCloud can use 'compdef'
+# Note: -i ignores insecure directories to prevent startup warnings
+autoload -Uz compinit
+compinit -i
+
+# Maintain a unique and prioritized PATH
+typeset -U path
+path=(
+  "$HOME/.local/bin"       # UV and Mise binaries
+  "/Users/kellyc/bin/gam7" # GAM directory
+  "$BUN_INSTALL/bin"       # Bun
+  "/Users/kellyc/.antigravity/antigravity/bin"
+  $path
+)
+[[ -d "$GOPATH/bin" ]] && path+=("$GOPATH/bin")
+export PATH
+
+# --- 3. Tool Initializations ---
+eval "$(/opt/homebrew/bin/brew shellenv)"
+eval "$(/usr/local/bin/starship init zsh)"
+eval "$(fzf --zsh)"
+eval "$(zoxide init zsh)"
+eval "$(mise activate zsh)"
+eval "$(uv generate-shell-completion zsh)"
+
+# --- 4. Transition Reminders ---
+nvm() {
+  echo "💡 Reminder: Use 'mise' for Node.js versions."
+}
+
+pip() {
+  echo "🐍 Redirecting to 'uv pip'..."
+  uv pip "$@"
+}
+alias pip3="pip"
+
+python() {
+  echo "🐍 Running via 'uv run'..."
+  uv run python "$@"
+}
+alias python3="python"
+
+# --- 4. Mission Critical Aliases ---
+# Cloud & Infra
+alias tf="terraform"
+alias g="gcloud"
+alias gam="/Users/kellyc/bin/gam7/gam"
+
+# Container Management (OrbStack)
+alias d="docker"
+alias dc="docker-compose"
+
+# Modern Python Workflow (UV)
+alias uva="uv add"
+alias uvr="uv run"
+alias uvs="uv sync"
+alias ux="uvx"
+
+# --- 5. Developer Workflow ---
+# Git & Navigation
+alias gs="git status -sb"
+alias code='cd ~/projects'
+alias j="zi"
+alias fz="zed \$(fzf)"
+
+# System Helpers
+alias ls="eza --icons --group-directories-first"
+alias l="eza -lbF --icons --group-directories-first"
+alias ll="eza -lbGF --icons --group-directories-first"
+alias la="eza -lbhHigUmuSa --icons --group-directories-first"
+alias lt="eza --tree --icons --group-directories-first"
+alias show-path="echo $PATH | sed 's/:/\n/g' | sort | uniq -c"
+
+# Config Editing
+alias edrc="zed ~/.zshrc"
+alias reload="echo '󰁪 Reloading...'; source ~/.zshrc; echo '󰗡 Done.'"
+
+# --- 6. Custom Functions ---
+function cat() {
+  hash bat 2>/dev/null && bat --paging=never "$@" || command cat "$@"
+}
+
+function add-spacer-to-dock() {
+  defaults write com.apple.dock persistent-apps -array-add '{"tile-type"="small-spacer-tile";}'; killall Dock
+}
+
+function gcplogin() {
+  if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+    echo "󱆃 Not in a git repository."
+    return 1
+  fi
+
+  local project_id="$1"
+  if [[ -z "$project_id" && "$PWD" =~ /gcp/([^/]+) ]]; then
+    project_id="${BASH_REMATCH[1]}"
+  fi
+  if [[ -z "$project_id" ]]; then
+    local folder_name="${PWD##*/}"
+    project_id=$(echo "$folder_name" | grep -o 'loop-[^/]*')
+  fi
+
+  if [[ -z "$project_id" ]]; then
+    echo "󱆃 Could not determine project ID."
+    return 1
+  fi
+
+  echo "󱆃 Logging in with project: $project_id"
+  gcloud auth application-default login --project="${project_id}"
+  gcloud auth application-default set-quota-project "${project_id}"
+}
+
+# --- 7. SDKs & External Completions ---
+# Load GitHub completions
+eval "$(gh completion -s zsh)"
+
+# Load Google Cloud SDK (Path and Completion)
+if [ -f '/Users/kellyc/google-cloud-sdk/path.zsh.inc' ]; then
+  source '/Users/kellyc/google-cloud-sdk/path.zsh.inc'
+fi
+
+if [ -f '/Users/kellyc/google-cloud-sdk/completion.zsh.inc' ]; then
+  source '/Users/kellyc/google-cloud-sdk/completion.zsh.inc'
+fi
